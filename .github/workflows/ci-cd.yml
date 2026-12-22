@@ -1,4 +1,4 @@
-name: Karya Chat App CI/CD Pipeline
+name: PravahChat CI/CD Pipeline
 
 on:
   push:
@@ -84,7 +84,7 @@ jobs:
       - name: Upload Production Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: karyachat-frontend-dist
+          name: pravahchat-frontend-dist
           path: Frontend/dist
           retention-days: 7
 
@@ -103,7 +103,9 @@ jobs:
       - name: Validate Docker Compose Configuration
         env:
           MONGO_URI: mongodb://placeholder:27017/chatapp
-        run: docker compose config --quiet
+        run: |
+          cp Backend/.env.example Backend/.env
+          docker compose config --quiet
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -122,8 +124,8 @@ jobs:
           context: ./Backend
           push: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') }}
           tags: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/karyachat-backend:latest
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/karyachat-backend:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/pravahchat-backend:latest
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/pravahchat-backend:${{ github.sha }}
 
       - name: Build (& Push on Main) Frontend Nginx Image
         uses: docker/build-push-action@v6
@@ -131,5 +133,5 @@ jobs:
           context: ./Frontend
           push: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') }}
           tags: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/karyachat-frontend:latest
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/karyachat-frontend:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/pravahchat-frontend:latest
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/pravahchat-frontend:${{ github.sha }}

@@ -1,0 +1,135 @@
+name: Karya Chat App CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  backend-test:
+    name: Backend Tests & BullMQ Worker Check
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: Backend
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: Backend/package-lock.json
+
+      - name: Install Backend Dependencies
+        run: npm install
+
+      - name: Verify BullMQ Worker Syntax
+        run: node --check src/workers/mediaWorker.js
+
+      - name: Run Backend Test Suite
+        env:
+          NODE_ENV: test
+          REDIS_URL: redis://127.0.0.1:6379
+          JWT_ACCESS_SECRET: ci_test_access_secret_key_for_github_actions
+          JWT_REFRESH_SECRET: ci_test_refresh_secret_key_for_github_actions
+        run: npm test
+
+  frontend-test-and-build:
+    name: Frontend Tests & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Install Frontend Dependencies
+        run: npm ci
+
+      - name: Run Frontend Component Tests
+        run: npm test -- --run
+
+      - name: Build Frontend Production Bundle
+        run: npm run build
+
+      - name: Upload Production Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: karyachat-frontend-dist
+          path: Frontend/dist
+          retention-days: 7
+
+  docker-and-deploy:
+    name: Docker Compose & GHCR Image Pipeline
+    needs: [backend-test, frontend-test-and-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose Configuration
+        env:
+          MONGO_URI: mongodb://placeholder:27017/chatapp
+        run: docker compose config --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build (& Push on Main) Backend + BullMQ Worker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Backend
+          push: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/karyachat-backend:latest
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/karyachat-backend:${{ github.sha }}
+
+      - name: Build (& Push on Main) Frontend Nginx Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Frontend
+          push: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/karyachat-frontend:latest
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/karyachat-frontend:${{ github.sha }}

@@ -1,0 +1,19 @@
+{$DOMAIN_NAME:localhost} {
+  encode gzip
+
+  handle /api/* {
+    reverse_proxy backend:5001
+  }
+
+  handle /socket.io/* {
+    reverse_proxy backend:5001
+  }
+
+  handle /uploads/* {
+    reverse_proxy backend:5001
+  }
+
+  handle {
+    reverse_proxy frontend:80
+  }
+}

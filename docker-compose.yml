@@ -1,0 +1,110 @@
+services:
+  redis:
+    image: redis:7.2-alpine
+    container_name: karyachat-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./Backend
+    container_name: karyachat-backend
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "5001:5001"
+    env_file:
+      - ./Backend/.env
+    environment:
+      - PORT=5001
+      - HOST=0.0.0.0
+      - NODE_ENV=production
+      - COOKIE_SECURE=false
+      - CLIENT_URL=${CLIENT_URL:-http://localhost:80,http://localhost}
+      - REDIS_URL=redis://redis:6379
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - uploads_data:/app/uploads
+
+  worker:
+    build: ./Backend
+    container_name: karyachat-bullmq-worker
+    restart: unless-stopped
+    command: ["npm", "run", "worker"]
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - ./Backend/.env
+    environment:
+      - NODE_ENV=production
+      - REDIS_URL=redis://redis:6379
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+
+  frontend:
+    build: ./Frontend
+    container_name: karyachat-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: karyachat-caddy
+    profiles: ["production"]
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - frontend
+    ports:
+      - "443:443"
+    environment:
+      - DOMAIN_NAME=${DOMAIN_NAME:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  coturn:
+    image: coturn/coturn:4.6-alpine
+    container_name: karyachat-coturn
+    profiles: ["production"]
+    restart: unless-stopped
+    ports:
+      - "3478:3478/tcp"
+      - "3478:3478/udp"
+      - "5349:5349/tcp"
+    command:
+      - "-n"
+      - "--log-file=stdout"
+      - "--lt-cred-mech"
+      - "--realm=${TURN_REALM:-karyachat.local}"
+      - "--user=${TURN_USERNAME:-karya}:${TURN_CREDENTIAL:-karyaturnsecret}"
+      - "--min-port=49152"
+      - "--max-port=49252"
+
+volumes:
+  redis_data:
+  uploads_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,16 @@
+{
+  "name": "Karya Chat App",
+  "short_name": "Karya Chat",
+  "description": "Real-time messaging, groups, media sharing, and WebRTC audio/video calls",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060913",
+  "theme_color": "#060913",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

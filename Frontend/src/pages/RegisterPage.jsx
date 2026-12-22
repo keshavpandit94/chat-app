@@ -79,7 +79,7 @@ export const RegisterPage = () => {
             <Sparkles className="w-5 h-5 text-cyan-300 absolute -top-1 -right-1 animate-pulse" />
           </div>
           <h1 className="text-2xl font-extrabold text-white tracking-tight">Create Account</h1>
-          <p className="text-slate-400 text-sm mt-1">Join Karya Chat App — encrypted glass workspace</p>
+          <p className="text-slate-400 text-sm mt-1">Join PravahChat — encrypted glass workspace</p>
         </div>
 
         {recoveryKey ? (

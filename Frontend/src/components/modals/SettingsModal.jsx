@@ -478,7 +478,7 @@ export const SettingsModal = ({ isOpen, onClose, user, onUpdateUser, onAccountDe
                   <span>Danger Zone — Delete Account</span>
                 </div>
                 <p className="text-xs text-red-200/75 mb-3 leading-relaxed">
-                  Permanently delete your Karya Chat account, profile, sessions, and group memberships. This action cannot be undone.
+                  Permanently delete your PravahChat account, profile, sessions, and group memberships. This action cannot be undone.
                 </p>
 
                 {!showDeleteConfirm ? (

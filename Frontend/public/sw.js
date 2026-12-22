@@ -8,7 +8,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {};
-  const title = data.title || 'Karya Chat';
+  const title = data.title || 'PravahChat';
   const options = {
     body: data.body || 'New message received',
     icon: '/vite.svg',

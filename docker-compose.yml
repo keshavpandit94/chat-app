@@ -1,7 +1,7 @@
 services:
   redis:
     image: redis:7.2-alpine
-    container_name: karyachat-redis
+    container_name: pravahchat-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
@@ -16,7 +16,7 @@ services:
 
   backend:
     build: ./Backend
-    container_name: karyachat-backend
+    container_name: pravahchat-backend
     restart: unless-stopped
     depends_on:
       redis:
@@ -44,7 +44,7 @@ services:
 
   worker:
     build: ./Backend
-    container_name: karyachat-bullmq-worker
+    container_name: pravahchat-bullmq-worker
     restart: unless-stopped
     command: ["npm", "run", "worker"]
     depends_on:
@@ -60,7 +60,7 @@ services:
 
   frontend:
     build: ./Frontend
-    container_name: karyachat-frontend
+    container_name: pravahchat-frontend
     restart: unless-stopped
     depends_on:
       backend:
@@ -70,7 +70,7 @@ services:
 
   caddy:
     image: caddy:2.8-alpine
-    container_name: karyachat-caddy
+    container_name: pravahchat-caddy
     profiles: ["production"]
     restart: unless-stopped
     depends_on:
@@ -87,7 +87,7 @@ services:
 
   coturn:
     image: coturn/coturn:4.6-alpine
-    container_name: karyachat-coturn
+    container_name: pravahchat-coturn
     profiles: ["production"]
     restart: unless-stopped
     ports:
@@ -98,8 +98,8 @@ services:
       - "-n"
       - "--log-file=stdout"
       - "--lt-cred-mech"
-      - "--realm=${TURN_REALM:-karyachat.local}"
-      - "--user=${TURN_USERNAME:-karya}:${TURN_CREDENTIAL:-karyaturnsecret}"
+      - "--realm=${TURN_REALM:-pravahchat.local}"
+      - "--user=${TURN_USERNAME:-pravah}:${TURN_CREDENTIAL:-pravahturnsecret}"
       - "--min-port=49152"
       - "--max-port=49252"
 

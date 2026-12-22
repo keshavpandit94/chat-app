@@ -12,7 +12,7 @@ export const getTaskQueue = () => {
   if (!taskQueue) {
     try {
       queueConnection = createRedisConnection();
-      taskQueue = new Queue('karya-tasks', { connection: queueConnection });
+      taskQueue = new Queue('pravahchat-tasks', { connection: queueConnection });
     } catch {
       return null;
     }

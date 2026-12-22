@@ -7,7 +7,7 @@ import { createRedisConnection } from '../config/redis.js';
 const connection = createRedisConnection();
 
 const worker = new Worker(
-  'karya-tasks',
+  'pravahchat-tasks',
   async (job) => {
     console.log(`[BullMQ Worker] Processing job "${job.name}" (id: ${job.id})`, job.data);
 
@@ -30,7 +30,7 @@ const worker = new Worker(
 );
 
 worker.on('ready', () => {
-  console.log('[BullMQ Worker] Connected to Redis and listening on queue "karya-tasks"');
+  console.log('[BullMQ Worker] Connected to Redis and listening on queue "pravahchat-tasks"');
 });
 
 worker.on('completed', (job) => {

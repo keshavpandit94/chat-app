@@ -54,7 +54,7 @@ export const ResetPasswordPage = () => {
             </div>
             <Sparkles className="w-5 h-5 text-cyan-300 absolute -top-1 -right-1 animate-pulse" />
           </div>
-          <h1 className="text-2xl font-extrabold text-white tracking-tight">Karya Chat App</h1>
+          <h1 className="text-2xl font-extrabold text-white tracking-tight">PravahChat</h1>
           <p className="text-slate-400 text-sm mt-1">Recover your account with your emergency key</p>
         </div>
 

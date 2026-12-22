@@ -1,6 +1,6 @@
 {
-  "name": "Karya Chat App",
-  "short_name": "Karya Chat",
+  "name": "PravahChat",
+  "short_name": "PravahChat",
   "description": "Real-time messaging, groups, media sharing, and WebRTC audio/video calls",
   "start_url": "/",
   "display": "standalone",

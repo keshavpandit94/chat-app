@@ -48,7 +48,7 @@ export const JoinGroupPage = () => {
         </div>
 
         <h1 className="text-xl font-extrabold text-white mb-2">
-          {status === 'joining' && 'Joining Karya Chat Group...'}
+          {status === 'joining' && 'Joining PravahChat Group...'}
           {status === 'success' && 'Welcome to the Group!'}
           {status === 'error' && 'Unable to Join Group'}
         </h1>
@@ -64,7 +64,7 @@ export const JoinGroupPage = () => {
             to="/"
             className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#00a884] hover:bg-[#008f6f] text-white font-semibold rounded-xl transition text-sm"
           >
-            <span>Back to Karya Chat</span>
+            <span>Back to PravahChat</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         )}

@@ -591,9 +591,9 @@ export const DashboardPage = () => {
   // Sync browser tab title with total unread messages
   useEffect(() => {
     const totalUnread = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
-    document.title = totalUnread > 0 ? `(${totalUnread}) Karya Chat` : 'Karya Chat App — Real-Time Messaging';
+    document.title = totalUnread > 0 ? `(${totalUnread}) PravahChat` : 'PravahChat — Real-Time Messaging';
     return () => {
-      document.title = 'Karya Chat App — Real-Time Messaging';
+      document.title = 'PravahChat — Real-Time Messaging';
     };
   }, [conversations]);
 
@@ -1437,7 +1437,7 @@ export const DashboardPage = () => {
                 <MessageSquare className="w-4 h-4 text-white" />
               </div>
               <div>
-                <h1 className="text-lg font-extrabold text-white tracking-tight leading-none">Karya Chat</h1>
+                <h1 className="text-lg font-extrabold text-white tracking-tight leading-none">PravahChat</h1>
                 <span className="flex items-center gap-1 text-[10px] font-semibold text-emerald-400 mt-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live Sync
                 </span>
@@ -1644,7 +1644,7 @@ export const DashboardPage = () => {
           {!isSocketConnected && (
             <div className="bg-amber-500/20 border-b border-amber-500/30 px-4 py-1.5 text-xs text-amber-300 flex items-center justify-center gap-2 z-20">
               <WifiOff className="w-3.5 h-3.5 animate-pulse" />
-              <span>Reconnecting to Karya Chat live server... (HTTP fallback active)</span>
+              <span>Reconnecting to PravahChat live server... (HTTP fallback active)</span>
             </div>
           )}
 
@@ -2186,7 +2186,7 @@ export const DashboardPage = () => {
             <MessageSquare className="w-12 h-12 text-[#22d3ee]" />
             <Sparkles className="w-6 h-6 text-amber-300 absolute -top-1 -right-1 animate-pulse" />
           </div>
-          <h2 className="text-2xl font-extrabold text-white mb-2 tracking-tight">Karya Chat App</h2>
+          <h2 className="text-2xl font-extrabold text-white mb-2 tracking-tight">PravahChat</h2>
           <p className="text-sm text-[#94a3b8] text-center max-w-md leading-relaxed">
             Select an existing conversation from the sidebar or start a new chat for ultra-fast, encrypted real-time messaging.
           </p>

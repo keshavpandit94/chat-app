@@ -17,7 +17,7 @@ describe('Frontend Component Tests', () => {
       </Provider>
     );
 
-    expect(screen.getByRole('heading', { name: /karya chat app/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /pravahchat/i })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/alice or alice@example.com/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/••••••••/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();

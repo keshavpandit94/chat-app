@@ -374,7 +374,7 @@ export const ProfileDetailsDrawer = ({
                     <UserCheck className="w-4 h-4 text-[#22d3ee] shrink-0" />
                     <div>
                       <span className="text-[#94a3b8] block text-[10px] uppercase font-semibold">About / Bio</span>
-                      <span className="text-gray-200">{otherParticipant?.bio || 'Hey there! I am using Karya Chat App.'}</span>
+                      <span className="text-gray-200">{otherParticipant?.bio || 'Hey there! I am using PravahChat.'}</span>
                     </div>
                   </div>
 

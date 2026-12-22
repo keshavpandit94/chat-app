@@ -57,7 +57,7 @@ export const verifyTotpToken = (secret, token, windowSteps = 1) => {
   return false;
 };
 
-export const buildOtpAuthUri = (username, secret, issuer = 'Karya Chat') => {
+export const buildOtpAuthUri = (username, secret, issuer = 'PravahChat') => {
   const label = encodeURIComponent(`${issuer}:${username}`);
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&digits=6&period=30`;
 };

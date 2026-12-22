@@ -105,7 +105,7 @@ export const CallOverlayModal = ({
               </div>
             </div>
             <h3 className="text-xl font-extrabold text-white tracking-tight">
-              {callState.peerUser?.displayName || 'Karya User'}
+              {callState.peerUser?.displayName || 'PravahChat User'}
             </h3>
             <p className="text-sm text-cyan-300 mt-1 font-medium">
               {callState.status === 'incoming' &&

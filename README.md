@@ -1,4 +1,4 @@
-# Karya Chat App
+# PravahChat
 
 A modern, production-ready real-time chat application featuring **1-to-1 & Group Messaging**, **Media Sharing**, **WebRTC Audio/Video Calls & Screen Sharing**, **Moderation & Admin Operations**, and **Midnight Aurora Glass** UI.
 
@@ -57,7 +57,7 @@ Copy the example environment files and configure your secrets:
 ```bash
 # Backend/.env
 PORT=5001
-MONGO_URI=mongodb://127.0.0.1:27017/karya_chat
+MONGO_URI=mongodb://127.0.0.1:27017/pravahchat
 JWT_ACCESS_SECRET=your_32_plus_char_access_secret
 JWT_REFRESH_SECRET=your_32_plus_char_refresh_secret
 CLIENT_URL=http://localhost:5173

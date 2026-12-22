@@ -88,7 +88,7 @@ export const AdminDashboardPage = () => {
             to="/"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 hover:bg-cyan-500/30 transition"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to Karya Chat
+            <ArrowLeft className="w-4 h-4" /> Back to PravahChat
           </Link>
         </div>
       </div>
@@ -110,7 +110,7 @@ export const AdminDashboardPage = () => {
             </Link>
             <div>
               <h1 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-cyan-400" /> Karya Moderation & Operations
+                <ShieldAlert className="w-5 h-5 text-cyan-400" /> PravahChat Moderation & Operations
               </h1>
               <p className="text-xs text-slate-400">
                 Safety reports, user suspension controls, and live platform metrics

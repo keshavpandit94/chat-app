@@ -22,7 +22,7 @@ export const ReportModal = ({ isOpen, onClose, targetId, targetType }) => {
         details,
       });
       setDetails('');
-      toast.success('Report submitted. Thank you for keeping Karya Chat safe.');
+      toast.success('Report submitted. Thank you for keeping PravahChat safe.');
       onClose();
     } catch {
       toast.error('Failed to submit report');

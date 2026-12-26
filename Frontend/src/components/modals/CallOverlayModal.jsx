@@ -181,7 +181,10 @@ export const CallOverlayModal = ({
   const formatTime = (s) =>
     `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
-  const isVideo = callState.callType === 'video' || (localStream?.getVideoTracks()?.length || 0) > 0;
+  const isVideo =
+    callState.callType === 'video' ||
+    (localStream?.getVideoTracks()?.length || 0) > 0 ||
+    (remoteStream?.getVideoTracks()?.length || 0) > 0;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-2xl flex items-center justify-center p-3 sm:p-4 animate-pop-in">

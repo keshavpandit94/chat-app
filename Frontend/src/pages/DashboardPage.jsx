@@ -204,8 +204,11 @@ export const DashboardPage = () => {
     };
 
     pc.ontrack = (event) => {
+      if (event.track?.kind === 'video') {
+        setCallState((prev) => (prev ? { ...prev, callType: 'video' } : prev));
+      }
       if (event.streams && event.streams[0]) {
-        setRemoteStream(event.streams[0]);
+        setRemoteStream(new MediaStream(event.streams[0].getTracks()));
       } else if (event.track) {
         setRemoteStream((prev) => {
           const stream = prev ? new MediaStream(prev.getTracks()) : new MediaStream();

@@ -254,3 +254,18 @@ class SoundEffectsEngine {
 }
 
 export const soundEffects = new SoundEffectsEngine();
+
+if (typeof window !== 'undefined') {
+  const unlockAudio = () => {
+    soundEffects.init();
+    if (soundEffects.ctx && soundEffects.ctx.state === 'suspended') {
+      soundEffects.ctx.resume().catch(() => {});
+    }
+    window.removeEventListener('pointerdown', unlockAudio);
+    window.removeEventListener('touchstart', unlockAudio);
+    window.removeEventListener('keydown', unlockAudio);
+  };
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+  window.addEventListener('touchstart', unlockAudio, { passive: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true });
+}

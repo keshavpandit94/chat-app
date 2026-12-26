@@ -206,6 +206,18 @@ export const DashboardPage = () => {
     pc.ontrack = (event) => {
       if (event.streams && event.streams[0]) {
         setRemoteStream(event.streams[0]);
+      } else if (event.track) {
+        setRemoteStream((prev) => {
+          const stream = prev ? new MediaStream(prev.getTracks()) : new MediaStream();
+          stream.addTrack(event.track);
+          return stream;
+        });
+      }
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'failed') {
+        toast.error('Call connection lost. Check your network or TURN settings.');
       }
     };
 
@@ -1130,6 +1142,31 @@ export const DashboardPage = () => {
       ? activeConv.participants?.find((p) => p._id !== user?._id)
       : null;
 
+  const getMediaWithFallback = async (wantVideo, preferredFacing = 'user') => {
+    const audioConstraints = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: audioConstraints,
+        video: wantVideo ? { facingMode: preferredFacing } : false,
+      });
+      return { stream, actualVideo: wantVideo };
+    } catch (err) {
+      if (wantVideo && err?.name !== 'NotAllowedError') {
+        const audioOnlyStream = await navigator.mediaDevices.getUserMedia({
+          audio: audioConstraints,
+          video: false,
+        });
+        toast('Camera unavailable — continuing as audio call');
+        return { stream: audioOnlyStream, actualVideo: false };
+      }
+      throw err;
+    }
+  };
+
   const startCall = async (callType = 'audio', overridePeer = null, overrideConvId = null) => {
     const targetPeer = overridePeer || otherParticipant;
     const targetConvId = overrideConvId || activeConv?._id;
@@ -1143,15 +1180,13 @@ export const DashboardPage = () => {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: callType === 'video',
-      });
+      const { stream, actualVideo } = await getMediaWithFallback(callType === 'video', facingMode);
+      const effectiveType = actualVideo ? 'video' : 'audio';
       localStreamRef.current = stream;
       setLocalStream(stream);
       setCallState({
         status: 'outgoing',
-        callType,
+        callType: effectiveType,
         peerUser: targetPeer,
         conversationId: targetConvId,
       });
@@ -1161,7 +1196,7 @@ export const DashboardPage = () => {
         {
           targetUserId: targetPeer._id,
           conversationId: targetConvId,
-          callType,
+          callType: effectiveType,
         },
         (ack) => {
           if (ack?.error) {
@@ -1172,8 +1207,12 @@ export const DashboardPage = () => {
           }
         }
       );
-    } catch {
-      toast.error('Microphone/Camera permission denied');
+    } catch (err) {
+      toast.error(
+        err?.name === 'NotAllowedError'
+          ? 'Microphone/Camera permission blocked. Allow access in browser site settings.'
+          : 'Unable to access microphone or camera'
+      );
       cleanupCall();
     }
   };
@@ -1183,23 +1222,26 @@ export const DashboardPage = () => {
     if (!current || !current.peerUser) return;
     soundEffects.stopRingtone();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: current.callType === 'video',
-      });
+      const { stream, actualVideo } = await getMediaWithFallback(current.callType === 'video', facingMode);
       localStreamRef.current = stream;
       setLocalStream(stream);
       createPeerConnection(current.peerUser._id);
-      setCallState((prev) => (prev ? { ...prev, status: 'connected' } : prev));
+      setCallState((prev) =>
+        prev ? { ...prev, status: 'connected', callType: actualVideo ? 'video' : 'audio' } : prev
+      );
       const socket = socketService.getSocket();
       socket?.emit('call:accept', {
         callerId: current.peerUser._id,
         conversationId: current.conversationId,
-        callType: current.callType,
+        callType: actualVideo ? 'video' : 'audio',
         callId: current.callId,
       });
-    } catch {
-      toast.error('Microphone/Camera permission denied');
+    } catch (err) {
+      toast.error(
+        err?.name === 'NotAllowedError'
+          ? 'Microphone/Camera permission blocked. Allow access in browser site settings.'
+          : 'Unable to access microphone or camera'
+      );
       rejectCall();
     }
   };
@@ -1219,6 +1261,64 @@ export const DashboardPage = () => {
   };
 
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [facingMode, setFacingMode] = useState('user');
+
+  const switchCamera = async () => {
+    const pc = peerConnectionRef.current;
+    if (!localStreamRef.current) return;
+    const nextMode = facingMode === 'user' ? 'environment' : 'user';
+    try {
+      const newCamStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: nextMode } },
+      });
+      const newVideoTrack = newCamStream.getVideoTracks()[0];
+      if (!newVideoTrack) return;
+
+      const oldVideoTrack = localStreamRef.current.getVideoTracks()[0];
+      if (oldVideoTrack) {
+        oldVideoTrack.stop();
+        localStreamRef.current.removeTrack(oldVideoTrack);
+      }
+      localStreamRef.current.addTrack(newVideoTrack);
+      setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
+
+      const videoSender = pc?.getSenders().find((s) => s.track?.kind === 'video');
+      if (videoSender) {
+        await videoSender.replaceTrack(newVideoTrack);
+      }
+      setFacingMode(nextMode);
+      toast.success(nextMode === 'user' ? 'Switched to front camera' : 'Switched to back camera');
+    } catch {
+      toast.error('Could not switch camera on this device');
+    }
+  };
+
+  const toggleVideoCall = async () => {
+    const pc = peerConnectionRef.current;
+    const current = callStateRef.current;
+    if (!pc || !localStreamRef.current || !current?.peerUser?._id) return;
+
+    try {
+      const camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode },
+      });
+      const videoTrack = camStream.getVideoTracks()[0];
+      if (!videoTrack) return;
+
+      localStreamRef.current.addTrack(videoTrack);
+      pc.addTrack(videoTrack, localStreamRef.current);
+      setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
+      setCallState((prev) => (prev ? { ...prev, callType: 'video' } : prev));
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      const socket = socketService.getSocket();
+      socket?.emit('call:offer', { targetUserId: current.peerUser._id, offer });
+      toast.success('Switched to video call');
+    } catch {
+      toast.error('Camera permission denied or unavailable');
+    }
+  };
 
   const toggleScreenShare = async () => {
     const pc = peerConnectionRef.current;
@@ -2257,7 +2357,10 @@ export const DashboardPage = () => {
           localStream={localStream}
           remoteStream={remoteStream}
           isScreenSharing={isScreenSharing}
+          facingMode={facingMode}
           onToggleScreenShare={toggleScreenShare}
+          onSwitchCamera={switchCamera}
+          onToggleVideoCall={toggleVideoCall}
           onAccept={acceptCall}
           onReject={rejectCall}
           onEnd={endCall}

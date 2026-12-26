@@ -45,7 +45,16 @@ export const CallsView = ({ currentUserId, onlineUsers, onCallAgain, onOpenChat 
 
   const filteredCalls = calls.filter((call) => {
     const isCaller = call.callerId?._id === currentUserId;
-    const peer = isCaller ? call.calleeId : call.callerId;
+    const peer = call.isGroupCall
+      ? {
+          _id: call.conversationId?._id,
+          displayName: call.conversationId?.groupMeta?.name || 'Group Call',
+          username: 'group',
+          avatarUrl: call.conversationId?.groupMeta?.avatarUrl || '',
+        }
+      : isCaller
+      ? call.calleeId
+      : call.callerId;
     if (!peer) return false;
 
     if (filter === 'missed' && call.status !== 'missed' && call.status !== 'rejected') return false;

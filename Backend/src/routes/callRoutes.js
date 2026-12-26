@@ -10,10 +10,11 @@ router.get('/conversation/:conversationId', authenticateToken, async (req, res, 
     const { conversationId } = req.params;
     const logs = await CallLog.find({
       conversationId,
-      $or: [{ callerId: req.userId }, { calleeId: req.userId }],
+      $or: [{ callerId: req.userId }, { calleeId: req.userId }, { participantIds: req.userId }],
     })
       .populate('callerId', '_id username displayName avatarUrl')
       .populate('calleeId', '_id username displayName avatarUrl')
+      .populate('conversationId', '_id type groupMeta')
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
@@ -28,10 +29,11 @@ router.get('/conversation/:conversationId', authenticateToken, async (req, res, 
 router.get('/', authenticateToken, async (req, res, next) => {
   try {
     const logs = await CallLog.find({
-      $or: [{ callerId: req.userId }, { calleeId: req.userId }],
+      $or: [{ callerId: req.userId }, { calleeId: req.userId }, { participantIds: req.userId }],
     })
       .populate('callerId', '_id username displayName avatarUrl')
       .populate('calleeId', '_id username displayName avatarUrl')
+      .populate('conversationId', '_id type groupMeta')
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();

@@ -393,34 +393,151 @@ export const initSocketServer = (httpServer, clientUrl) => {
         }
 
         const presence = await getUserPresence(targetUserId);
-        if (!presence.isOnline) {
-          if (callback) callback({ error: 'User is currently offline' });
-          return;
-        }
 
         const callLog = await CallLog.create({
           conversationId,
           callerId: userId,
           calleeId: targetUserId,
           callType,
+          status: presence.isOnline ? 'ringing' : 'missed',
+        });
+
+        if (presence.isOnline) {
+          io.to(`user:${targetUserId}`).emit('call:incoming', {
+            callId: callLog._id.toString(),
+            caller: {
+              _id: caller._id.toString(),
+              username: caller.username,
+              displayName: caller.displayName,
+              avatarUrl: caller.avatarUrl,
+            },
+            conversationId,
+            callType,
+          });
+        }
+
+        if (callback) {
+          callback({
+            status: presence.isOnline ? 'ringing' : 'calling',
+            targetOnline: presence.isOnline,
+            callId: callLog._id.toString(),
+          });
+        }
+      } catch (err) {
+        if (callback) callback({ error: err.message });
+      }
+    });
+
+    // Group Calling Signaling
+    socket.on('groupCall:initiate', async ({ conversationId, callType = 'audio' }, callback) => {
+      try {
+        const conv = await Conversation.findOne({
+          _id: conversationId,
+          participants: userId,
+        });
+        if (!conv || conv.type !== 'group') {
+          if (callback) callback({ error: 'Group conversation not found' });
+          return;
+        }
+
+        const caller = await User.findById(userId).select('username displayName avatarUrl');
+        const otherMembers = conv.participants
+          .map((p) => p.toString())
+          .filter((id) => id !== userId);
+
+        const callLog = await CallLog.create({
+          conversationId,
+          callerId: userId,
+          isGroupCall: true,
+          participantIds: [userId],
+          callType,
           status: 'ringing',
         });
 
-        io.to(`user:${targetUserId}`).emit('call:incoming', {
-          callId: callLog._id.toString(),
-          caller: {
-            _id: caller._id.toString(),
-            username: caller.username,
-            displayName: caller.displayName,
-            avatarUrl: caller.avatarUrl,
-          },
-          conversationId,
-          callType,
-        });
+        const callId = callLog._id.toString();
+        socket.join(`call:${callId}`);
 
-        if (callback) callback({ status: 'ringing', callId: callLog._id.toString() });
+        let onlineCount = 0;
+        for (const memberId of otherMembers) {
+          const presence = await getUserPresence(memberId);
+          if (presence.isOnline) {
+            onlineCount += 1;
+            io.to(`user:${memberId}`).emit('groupCall:incoming', {
+              callId,
+              conversationId,
+              groupName: conv.groupMeta?.name || 'Group Call',
+              groupAvatar: conv.groupMeta?.avatarUrl || '',
+              callType,
+              caller: {
+                _id: caller._id.toString(),
+                username: caller.username,
+                displayName: caller.displayName,
+                avatarUrl: caller.avatarUrl,
+              },
+            });
+          }
+        }
+
+        if (callback) {
+          callback({
+            status: onlineCount > 0 ? 'ringing' : 'calling',
+            targetOnline: onlineCount > 0,
+            callId,
+          });
+        }
       } catch (err) {
         if (callback) callback({ error: err.message });
+      }
+    });
+
+    socket.on('groupCall:join', async ({ callId, conversationId }) => {
+      if (!callId) return;
+      const roomName = `call:${callId}`;
+      socket.join(roomName);
+      await CallLog.findByIdAndUpdate(callId, {
+        $addToSet: { participantIds: userId },
+        $setOnInsert: {},
+      }).catch(() => {});
+      const log = await CallLog.findById(callId).catch(() => null);
+      if (log && !log.startedAt) {
+        log.startedAt = new Date();
+        await log.save().catch(() => {});
+      }
+
+      socket.to(roomName).emit('groupCall:peer-joined', {
+        callId,
+        conversationId,
+        peerUser: {
+          _id: userId,
+          username: socket.user.username,
+          displayName: socket.user.displayName,
+          avatarUrl: socket.user.avatarUrl,
+        },
+      });
+    });
+
+    socket.on('groupCall:leave', async ({ callId }) => {
+      if (!callId) return;
+      const roomName = `call:${callId}`;
+      socket.to(roomName).emit('groupCall:peer-left', { callId, userId });
+      socket.leave(roomName);
+
+      const remaining = io.sockets.adapter.rooms.get(roomName)?.size || 0;
+      if (remaining === 0) {
+        try {
+          const log = await CallLog.findById(callId);
+          if (log && !log.endedAt) {
+            const endedAt = new Date();
+            log.endedAt = endedAt;
+            log.durationSeconds = log.startedAt
+              ? Math.max(0, Math.round((endedAt.getTime() - log.startedAt.getTime()) / 1000))
+              : 0;
+            log.status = log.startedAt ? 'completed' : 'missed';
+            await log.save();
+          }
+        } catch {
+          // safe catch
+        }
       }
     });
 

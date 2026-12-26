@@ -134,8 +134,12 @@ export const DashboardPage = () => {
   const [callState, setCallState] = useState(null);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
+  const [groupRemotePeers, setGroupRemotePeers] = useState([]); // [{ userId, peerUser, stream }]
   const [iceState, setIceState] = useState('new');
   const peerConnectionRef = useRef(null);
+  const groupPeersPcsRef = useRef({});
+  const groupPendingIceRef = useRef({});
+  const callTimeoutRef = useRef(null);
   const localStreamRef = useRef(null);
   const callStateRef = useRef(null);
   const pendingIceRef = useRef([]);
@@ -169,10 +173,17 @@ export const DashboardPage = () => {
 
   const cleanupCall = () => {
     soundEffects.stopRingtone();
+    if (callTimeoutRef.current) {
+      clearTimeout(callTimeoutRef.current);
+      callTimeoutRef.current = null;
+    }
     if (peerConnectionRef.current) {
       peerConnectionRef.current.close();
       peerConnectionRef.current = null;
     }
+    Object.values(groupPeersPcsRef.current).forEach((pc) => pc?.close?.());
+    groupPeersPcsRef.current = {};
+    groupPendingIceRef.current = {};
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((t) => t.stop());
       localStreamRef.current = null;
@@ -180,8 +191,67 @@ export const DashboardPage = () => {
     pendingIceRef.current = [];
     setLocalStream(null);
     setRemoteStream(null);
+    setGroupRemotePeers([]);
     setCallState(null);
     setIceState('new');
+  };
+
+  const getIceServers = () => {
+    const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+    if (import.meta.env.VITE_TURN_URL) {
+      iceServers.push({
+        urls: import.meta.env.VITE_TURN_URL,
+        username: import.meta.env.VITE_TURN_USERNAME || '',
+        credential: import.meta.env.VITE_TURN_CREDENTIAL || '',
+      });
+    }
+    return iceServers;
+  };
+
+  const createGroupPeerConnection = (targetUserId, peerUser = null) => {
+    if (groupPeersPcsRef.current[targetUserId]) {
+      groupPeersPcsRef.current[targetUserId].close();
+    }
+    const pc = new RTCPeerConnection({ iceServers: getIceServers() });
+
+    pc.onicecandidate = (event) => {
+      if (event.candidate) {
+        socketService.getSocket()?.emit('call:ice-candidate', {
+          targetUserId,
+          candidate: event.candidate,
+        });
+      }
+    };
+
+    pc.ontrack = (event) => {
+      if (event.track?.kind === 'video') {
+        setCallState((prev) => (prev ? { ...prev, callType: 'video' } : prev));
+      }
+      const stream =
+        event.streams && event.streams[0]
+          ? new MediaStream(event.streams[0].getTracks())
+          : new MediaStream([event.track]);
+
+      setGroupRemotePeers((prev) => {
+        const existing = prev.find((p) => p.userId === targetUserId);
+        if (existing) {
+          return prev.map((p) =>
+            p.userId === targetUserId ? { ...p, stream, peerUser: peerUser || p.peerUser } : p
+          );
+        }
+        return [...prev, { userId: targetUserId, peerUser, stream }];
+      });
+      setIceState('connected');
+    };
+
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((track) => {
+        pc.addTrack(track, localStreamRef.current);
+      });
+    }
+
+    groupPeersPcsRef.current[targetUserId] = pc;
+    return pc;
   };
 
   const createPeerConnection = (targetUserId) => {
@@ -349,7 +419,11 @@ export const DashboardPage = () => {
       });
     });
 
-    socket.on('call:accepted', async ({ accepterId, callType }) => {
+    socket.on('call:accepted', async ({ accepterId }) => {
+      if (callTimeoutRef.current) {
+        clearTimeout(callTimeoutRef.current);
+        callTimeoutRef.current = null;
+      }
       soundEffects.stopRingtone();
       setCallState((prev) => (prev ? { ...prev, status: 'connected' } : prev));
       try {
@@ -370,8 +444,66 @@ export const DashboardPage = () => {
       cleanupCall();
     });
 
+    socket.on('groupCall:incoming', ({ callId, conversationId, groupName, groupAvatar, callType, caller }) => {
+      if (callStateRef.current) return;
+      soundEffects.playRingtone();
+      setCallState({
+        callId,
+        isGroupCall: true,
+        groupName,
+        status: 'incoming',
+        callType,
+        peerUser: {
+          _id: caller?._id,
+          displayName: `${groupName} (${caller?.displayName || 'Member'})`,
+          avatarUrl: groupAvatar || caller?.avatarUrl,
+        },
+        conversationId,
+      });
+    });
+
+    socket.on('groupCall:peer-joined', async ({ peerUser }) => {
+      if (!peerUser?._id || !callStateRef.current?.isGroupCall) return;
+      if (callTimeoutRef.current) {
+        clearTimeout(callTimeoutRef.current);
+        callTimeoutRef.current = null;
+      }
+      soundEffects.stopRingtone();
+      setCallState((prev) => (prev ? { ...prev, status: 'connected' } : prev));
+      try {
+        const pc = createGroupPeerConnection(peerUser._id, peerUser);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        socket.emit('call:offer', { targetUserId: peerUser._id, offer });
+      } catch (err) {
+        console.error('[GroupCall] Offer error:', err);
+      }
+    });
+
+    socket.on('groupCall:peer-left', ({ userId: leftId }) => {
+      if (groupPeersPcsRef.current[leftId]) {
+        groupPeersPcsRef.current[leftId].close();
+        delete groupPeersPcsRef.current[leftId];
+      }
+      setGroupRemotePeers((prev) => prev.filter((p) => p.userId !== leftId));
+    });
+
     socket.on('call:offer', async ({ fromUserId, offer }) => {
       try {
+        if (callStateRef.current?.isGroupCall) {
+          const pc = groupPeersPcsRef.current[fromUserId] || createGroupPeerConnection(fromUserId);
+          await pc.setRemoteDescription(new RTCSessionDescription(offer));
+          const pending = groupPendingIceRef.current[fromUserId] || [];
+          for (const cand of pending) {
+            await pc.addIceCandidate(new RTCIceCandidate(cand));
+          }
+          groupPendingIceRef.current[fromUserId] = [];
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          socket.emit('call:answer', { targetUserId: fromUserId, answer });
+          return;
+        }
+
         const pc = peerConnectionRef.current || createPeerConnection(fromUserId);
         await pc.setRemoteDescription(new RTCSessionDescription(offer));
         for (const cand of pendingIceRef.current) {
@@ -387,8 +519,21 @@ export const DashboardPage = () => {
       }
     });
 
-    socket.on('call:answer', async ({ answer }) => {
+    socket.on('call:answer', async ({ fromUserId, answer }) => {
       try {
+        if (callStateRef.current?.isGroupCall) {
+          const pc = groupPeersPcsRef.current[fromUserId];
+          if (pc) {
+            await pc.setRemoteDescription(new RTCSessionDescription(answer));
+            const pending = groupPendingIceRef.current[fromUserId] || [];
+            for (const cand of pending) {
+              await pc.addIceCandidate(new RTCIceCandidate(cand));
+            }
+            groupPendingIceRef.current[fromUserId] = [];
+          }
+          return;
+        }
+
         if (peerConnectionRef.current) {
           await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(answer));
           for (const cand of pendingIceRef.current) {
@@ -401,8 +546,19 @@ export const DashboardPage = () => {
       }
     });
 
-    socket.on('call:ice-candidate', async ({ candidate }) => {
+    socket.on('call:ice-candidate', async ({ fromUserId, candidate }) => {
       try {
+        if (callStateRef.current?.isGroupCall) {
+          const pc = groupPeersPcsRef.current[fromUserId];
+          if (pc && pc.remoteDescription) {
+            await pc.addIceCandidate(new RTCIceCandidate(candidate));
+          } else {
+            if (!groupPendingIceRef.current[fromUserId]) groupPendingIceRef.current[fromUserId] = [];
+            groupPendingIceRef.current[fromUserId].push(candidate);
+          }
+          return;
+        }
+
         if (peerConnectionRef.current && peerConnectionRef.current.remoteDescription) {
           await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(candidate));
         } else {
@@ -1177,10 +1333,12 @@ export const DashboardPage = () => {
   };
 
   const startCall = async (callType = 'audio', overridePeer = null, overrideConvId = null) => {
+    soundEffects.init();
+    const isGroup = !overridePeer && activeConv?.type === 'group';
     const targetPeer = overridePeer || otherParticipant;
     const targetConvId = overrideConvId || activeConv?._id;
-    if (!targetPeer || !targetConvId || (!overridePeer && activeConv?.type !== 'direct')) {
-      toast('1-to-1 calling is available in direct chats');
+    if (!targetConvId || (!isGroup && !targetPeer)) {
+      toast('Select a conversation to start a call');
       return;
     }
     const socket = socketService.getSocket();
@@ -1190,11 +1348,54 @@ export const DashboardPage = () => {
     }
     try {
       const { stream, actualVideo } = await getMediaWithFallback(callType === 'video', facingMode);
+      stream.getAudioTracks().forEach((t) => {
+        t.enabled = true;
+      });
       const effectiveType = actualVideo ? 'video' : 'audio';
       localStreamRef.current = stream;
       setLocalStream(stream);
+
+      if (isGroup) {
+        setCallState({
+          status: 'outgoing',
+          isGroupCall: true,
+          groupName: activeConv.groupMeta?.name || 'Group Call',
+          targetOnline: true,
+          callType: effectiveType,
+          peerUser: {
+            displayName: activeConv.groupMeta?.name || 'Group Call',
+            avatarUrl: activeConv.groupMeta?.avatarUrl || '',
+          },
+          conversationId: targetConvId,
+        });
+
+        socket.emit(
+          'groupCall:initiate',
+          { conversationId: targetConvId, callType: effectiveType },
+          (ack) => {
+            if (ack?.error) {
+              toast.error(ack.error);
+              cleanupCall();
+            } else if (ack?.callId) {
+              setCallState((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      callId: ack.callId,
+                      targetOnline: Boolean(ack.targetOnline),
+                      status: 'connected',
+                    }
+                  : prev
+              );
+            }
+          }
+        );
+        return;
+      }
+
       setCallState({
         status: 'outgoing',
+        targetOnline: false,
         callType: effectiveType,
         peerUser: targetPeer,
         conversationId: targetConvId,
@@ -1212,7 +1413,21 @@ export const DashboardPage = () => {
             toast.error(ack.error);
             cleanupCall();
           } else if (ack?.callId) {
-            setCallState((prev) => (prev ? { ...prev, callId: ack.callId } : prev));
+            setCallState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    callId: ack.callId,
+                    targetOnline: Boolean(ack.targetOnline),
+                  }
+                : prev
+            );
+            callTimeoutRef.current = setTimeout(() => {
+              if (callStateRef.current?.status === 'outgoing') {
+                toast('No answer — missed call recorded');
+                endCall();
+              }
+            }, 35000);
           }
         }
       );
@@ -1227,18 +1442,34 @@ export const DashboardPage = () => {
   };
 
   const acceptCall = async () => {
+    soundEffects.init();
     const current = callStateRef.current;
-    if (!current || !current.peerUser) return;
+    if (!current || !current.conversationId) return;
     soundEffects.stopRingtone();
     try {
       const { stream, actualVideo } = await getMediaWithFallback(current.callType === 'video', facingMode);
+      stream.getAudioTracks().forEach((t) => {
+        t.enabled = true;
+      });
       localStreamRef.current = stream;
       setLocalStream(stream);
+
+      const socket = socketService.getSocket();
+      if (current.isGroupCall) {
+        setCallState((prev) =>
+          prev ? { ...prev, status: 'connected', callType: actualVideo ? 'video' : 'audio' } : prev
+        );
+        socket?.emit('groupCall:join', {
+          callId: current.callId,
+          conversationId: current.conversationId,
+        });
+        return;
+      }
+
       createPeerConnection(current.peerUser._id);
       setCallState((prev) =>
         prev ? { ...prev, status: 'connected', callType: actualVideo ? 'video' : 'audio' } : prev
       );
-      const socket = socketService.getSocket();
       socket?.emit('call:accept', {
         callerId: current.peerUser._id,
         conversationId: current.conversationId,
@@ -1366,8 +1597,10 @@ export const DashboardPage = () => {
     setIsScreenSharing(false);
     const current = callStateRef.current;
     soundEffects.playCallEnd();
-    if (current?.peerUser?._id) {
-      const socket = socketService.getSocket();
+    const socket = socketService.getSocket();
+    if (current?.isGroupCall && current?.callId) {
+      socket?.emit('groupCall:leave', { callId: current.callId });
+    } else if (current?.peerUser?._id) {
       socket?.emit('call:end', {
         targetUserId: current.peerUser._id,
         callId: current.callId,
@@ -2365,6 +2598,7 @@ export const DashboardPage = () => {
           callState={callState}
           localStream={localStream}
           remoteStream={remoteStream}
+          groupRemotePeers={groupRemotePeers}
           iceState={iceState}
           isScreenSharing={isScreenSharing}
           facingMode={facingMode}

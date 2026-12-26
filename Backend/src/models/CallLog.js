@@ -17,9 +17,19 @@ const CallLogSchema = new mongoose.Schema(
     calleeId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: false,
       index: true,
     },
+    isGroupCall: {
+      type: Boolean,
+      default: false,
+    },
+    participantIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
     callType: {
       type: String,
       enum: ['audio', 'video'],

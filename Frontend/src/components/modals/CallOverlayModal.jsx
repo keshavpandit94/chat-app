@@ -7,6 +7,7 @@ import {
   Mic,
   MicOff,
   User,
+  Users,
   MonitorUp,
   MonitorOff,
   Volume2,
@@ -18,10 +19,57 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const GroupPeerTile = ({ peer, isVideo }) => {
+  const videoRef = useRef(null);
+  const audioRef = useRef(null);
+  const hasVideoTrack = (peer.stream?.getVideoTracks()?.length || 0) > 0;
+
+  useEffect(() => {
+    if (!peer.stream) return;
+    if (hasVideoTrack && videoRef.current) {
+      videoRef.current.srcObject = peer.stream;
+      videoRef.current.muted = false;
+      videoRef.current.volume = 1.0;
+      videoRef.current.play().catch(() => {});
+    } else if (audioRef.current) {
+      audioRef.current.srcObject = peer.stream;
+      audioRef.current.muted = false;
+      audioRef.current.volume = 1.0;
+      audioRef.current.play().catch(() => {});
+    }
+  }, [peer.stream, hasVideoTrack]);
+
+  return (
+    <div className="relative rounded-2xl bg-slate-900/80 border border-white/10 overflow-hidden flex items-center justify-center min-h-[160px] h-full">
+      {!hasVideoTrack && (
+        <audio ref={audioRef} autoPlay playsInline className="w-0 h-0 opacity-0 pointer-events-none absolute" />
+      )}
+      {hasVideoTrack || isVideo ? (
+        <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
+      ) : (
+        <div className="flex flex-col items-center gap-2 p-4">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center overflow-hidden">
+            {peer.peerUser?.avatarUrl ? (
+              <img src={peer.peerUser.avatarUrl} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <User className="w-7 h-7 text-white" />
+            )}
+          </div>
+          <span className="text-xs font-semibold text-white">{peer.peerUser?.displayName || 'Participant'}</span>
+        </div>
+      )}
+      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-lg bg-slate-950/75 text-[11px] text-slate-200 border border-white/10">
+        {peer.peerUser?.displayName || 'Participant'}
+      </span>
+    </div>
+  );
+};
+
 export const CallOverlayModal = ({
-  callState, // { status: 'outgoing' | 'incoming' | 'connected', callType: 'audio' | 'video', peerUser, conversationId }
+  callState, // { status, callType, peerUser, conversationId, targetOnline, isGroupCall, groupName }
   localStream,
   remoteStream,
+  groupRemotePeers = [],
   iceState,
   isScreenSharing,
   facingMode,
@@ -40,6 +88,7 @@ export const CallOverlayModal = ({
   const [selectedSinkId, setSelectedSinkId] = useState('default');
   const [isSpeakerOn, setIsSpeakerOn] = useState(true);
   const [showAudioMenu, setShowAudioMenu] = useState(false);
+  const [micPermission, setMicPermission] = useState('granted');
   const [capabilities, setCapabilities] = useState({
     hasMic: true,
     hasCam: true,
@@ -53,7 +102,8 @@ export const CallOverlayModal = ({
   const isVideo =
     callState?.callType === 'video' ||
     (localStream?.getVideoTracks()?.length || 0) > 0 ||
-    (remoteStream?.getVideoTracks()?.length || 0) > 0;
+    (remoteStream?.getVideoTracks()?.length || 0) > 0 ||
+    groupRemotePeers.some((p) => (p.stream?.getVideoTracks()?.length || 0) > 0);
 
   useEffect(() => {
     if (localVideoRef.current && localStream) {
@@ -63,7 +113,7 @@ export const CallOverlayModal = ({
   }, [localStream, isVideo, callState?.status]);
 
   useEffect(() => {
-    if (!remoteStream) return;
+    if (!remoteStream || callState?.isGroupCall) return;
 
     const activeEl =
       isVideo && callState?.status === 'connected' ? remoteVideoRef.current : remoteAudioRef.current;
@@ -83,12 +133,19 @@ export const CallOverlayModal = ({
         .then(() => setAudioBlocked(false))
         .catch(() => setAudioBlocked(true));
     }
-  }, [remoteStream, isVideo, callState?.status]);
+  }, [remoteStream, isVideo, callState?.status, callState?.isGroupCall]);
 
   useEffect(() => {
     if (!callState) return;
-    const inspectDevices = async () => {
+    const inspectDevicesAndPermissions = async () => {
       try {
+        if (navigator.permissions?.query) {
+          const micPerm = await navigator.permissions.query({ name: 'microphone' }).catch(() => null);
+          if (micPerm) {
+            setMicPermission(micPerm.state);
+            micPerm.onchange = () => setMicPermission(micPerm.state);
+          }
+        }
         const devices = navigator.mediaDevices?.enumerateDevices
           ? await navigator.mediaDevices.enumerateDevices()
           : [];
@@ -105,10 +162,10 @@ export const CallOverlayModal = ({
         // Ignore device enumeration restrictions
       }
     };
-    inspectDevices();
-    navigator.mediaDevices?.addEventListener?.('devicechange', inspectDevices);
+    inspectDevicesAndPermissions();
+    navigator.mediaDevices?.addEventListener?.('devicechange', inspectDevicesAndPermissions);
     return () => {
-      navigator.mediaDevices?.removeEventListener?.('devicechange', inspectDevices);
+      navigator.mediaDevices?.removeEventListener?.('devicechange', inspectDevicesAndPermissions);
     };
   }, [callState, localStream]);
 
@@ -137,7 +194,7 @@ export const CallOverlayModal = ({
         toast.success('Call audio enabled');
       }
     } catch {
-      toast.error('Unable to start audio playback');
+      toast.error('Unable to start audio playback — check device volume & site permissions');
     }
   };
 
@@ -220,17 +277,20 @@ export const CallOverlayModal = ({
   const formatTime = (s) =>
     `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
+  const outgoingLabel = callState.targetOnline ? 'Ringing...' : 'Calling...';
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center sm:p-4 animate-pop-in">
       <div className="glass-modal w-full h-[100dvh] sm:h-[88dvh] sm:max-h-[760px] sm:max-w-2xl rounded-none sm:rounded-3xl overflow-hidden flex flex-col justify-between relative">
-        {/* Audio element for audio-only & ringing states */}
         <audio ref={remoteAudioRef} autoPlay playsInline className="w-0 h-0 opacity-0 pointer-events-none absolute" />
 
         {/* Unified Top Header */}
         <div className="px-4 py-3.5 sm:px-6 glass-header flex items-center justify-between gap-3 z-20 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center overflow-hidden shrink-0 border border-white/15">
-              {callState.peerUser?.avatarUrl ? (
+              {callState.isGroupCall ? (
+                <Users className="w-5 h-5 text-white" />
+              ) : callState.peerUser?.avatarUrl ? (
                 <img src={callState.peerUser.avatarUrl} alt="" className="w-full h-full object-cover" />
               ) : (
                 <User className="w-5 h-5 text-white" />
@@ -238,25 +298,27 @@ export const CallOverlayModal = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold text-white truncate">
-                {callState.peerUser?.displayName || 'PravahChat User'}
+                {callState.isGroupCall
+                  ? callState.groupName || callState.peerUser?.displayName || 'Group Call'
+                  : callState.peerUser?.displayName || 'PravahChat User'}
               </h3>
               <p className="text-xs text-cyan-300 font-medium flex items-center gap-1.5">
                 {callState.status === 'incoming' &&
-                  `Incoming ${isVideo ? 'Video' : 'Audio'} Call...`}
-                {callState.status === 'outgoing' &&
-                  `Calling (${isVideo ? 'Video' : 'Audio'})...`}
+                  `Incoming ${callState.isGroupCall ? 'Group ' : ''}${isVideo ? 'Video' : 'Audio'} Call...`}
+                {callState.status === 'outgoing' && outgoingLabel}
                 {callState.status === 'connected' && (
                   <>
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     <span className="font-mono">{formatTime(seconds)}</span>
-                    <span className="text-slate-400">• {isVideo ? 'Video' : 'Audio'}</span>
+                    <span className="text-slate-400">
+                      • {callState.isGroupCall ? `${groupRemotePeers.length + 1} in call` : isVideo ? 'Video' : 'Audio'}
+                    </span>
                   </>
                 )}
               </p>
             </div>
           </div>
 
-          {/* Device Capability & Connection Badges */}
           <div className="flex items-center gap-1.5 shrink-0 text-[10px]">
             <span
               className={`px-2 py-1 rounded-full border flex items-center gap-1 ${
@@ -273,11 +335,11 @@ export const CallOverlayModal = ({
             </span>
             <span
               className={`px-2 py-1 rounded-full border ${
-                capabilities.hasMic
+                micPermission === 'granted' && capabilities.hasMic
                   ? 'bg-white/5 border-white/10 text-slate-300'
                   : 'bg-rose-500/15 border-rose-400/30 text-rose-300'
               }`}
-              title={capabilities.hasMic ? 'Microphone ready' : 'No microphone detected'}
+              title={`Microphone permission: ${micPermission}`}
             >
               Mic
             </span>
@@ -294,27 +356,63 @@ export const CallOverlayModal = ({
           </div>
         </div>
 
-        {/* Center Stage (Unified Full-Screen Container for Video & Audio) */}
-        <div className="flex-1 min-h-0 relative flex items-center justify-center bg-slate-950/60 overflow-hidden">
+        {/* Center Stage */}
+        <div className="flex-1 min-h-0 relative flex items-center justify-center bg-slate-950/60 overflow-hidden p-2 sm:p-4">
+          {micPermission === 'denied' && (
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-rose-500/25 border border-rose-400/50 text-rose-200 text-xs font-semibold flex items-center gap-2 shadow-lg max-w-[90%]">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>Microphone blocked — allow Mic in your mobile browser site settings</span>
+            </div>
+          )}
+
           {audioBlocked && callState.status === 'connected' && (
             <button
               onClick={enableBlockedAudio}
-              className="absolute top-4 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-semibold flex items-center gap-2 animate-pulse cursor-pointer shadow-lg"
+              className="absolute top-14 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-semibold flex items-center gap-2 animate-pulse cursor-pointer shadow-lg"
             >
               <AlertCircle className="w-4 h-4" />
               Tap to Enable Call Sound
             </button>
           )}
 
-          {isVideo && callState.status === 'connected' ? (
+          {callState.isGroupCall && callState.status === 'connected' ? (
+            <>
+              {groupRemotePeers.length > 0 ? (
+                <div className="w-full h-full grid grid-cols-1 sm:grid-cols-2 gap-3 auto-rows-fr">
+                  {groupRemotePeers.map((peer) => (
+                    <GroupPeerTile key={peer.userId} peer={peer} isVideo={isVideo} />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center p-6">
+                  <div className="w-28 h-28 rounded-full bg-gradient-to-tr from-cyan-500 to-indigo-600 p-1 animate-pulse mb-4 flex items-center justify-center">
+                    <Users className="w-12 h-12 text-white" />
+                  </div>
+                  <p className="text-base font-bold text-white">{callState.groupName}</p>
+                  <p className="text-xs text-cyan-300 mt-1">Waiting for group members to join...</p>
+                </div>
+              )}
+
+              {isVideo && (
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`absolute bottom-4 right-4 w-28 h-28 sm:w-32 sm:h-32 aspect-square rounded-2xl object-cover border-2 border-cyan-400/60 shadow-2xl bg-slate-900 z-20 ${
+                    facingMode === 'user' && !isScreenSharing ? '-scale-x-100' : ''
+                  }`}
+                />
+              )}
+            </>
+          ) : isVideo && callState.status === 'connected' ? (
             <>
               <video
                 ref={remoteVideoRef}
                 autoPlay
                 playsInline
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover rounded-2xl"
               />
-              {/* Square Self-Video PIP */}
               <video
                 ref={localVideoRef}
                 autoPlay
@@ -330,7 +428,9 @@ export const CallOverlayModal = ({
               <div className="relative mb-6">
                 <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-cyan-500 via-sky-500 to-indigo-600 p-1 shadow-2xl shadow-cyan-500/30 animate-pulse">
                   <div className="w-full h-full rounded-full bg-slate-900 flex items-center justify-center overflow-hidden">
-                    {callState.peerUser?.avatarUrl ? (
+                    {callState.isGroupCall ? (
+                      <Users className="w-14 h-14 text-cyan-300" />
+                    ) : callState.peerUser?.avatarUrl ? (
                       <img src={callState.peerUser.avatarUrl} alt="" className="w-full h-full object-cover" />
                     ) : (
                       <User className="w-14 h-14 text-cyan-300" />
@@ -339,11 +439,13 @@ export const CallOverlayModal = ({
                 </div>
               </div>
               <p className="text-lg font-bold text-white">
-                {callState.peerUser?.displayName || 'PravahChat User'}
+                {callState.isGroupCall
+                  ? callState.groupName || 'Group Call'
+                  : callState.peerUser?.displayName || 'PravahChat User'}
               </p>
               <p className="text-sm text-cyan-300 mt-1">
                 {callState.status === 'incoming' && 'Tap Accept to join the call'}
-                {callState.status === 'outgoing' && 'Ringing...'}
+                {callState.status === 'outgoing' && outgoingLabel}
                 {callState.status === 'connected' && 'Audio connected'}
               </p>
             </div>
@@ -449,7 +551,7 @@ export const CallOverlayModal = ({
                 </button>
               )}
 
-              {isVideo && callState.status === 'connected' && onToggleScreenShare && (
+              {isVideo && callState.status === 'connected' && onToggleScreenShare && !callState.isGroupCall && (
                 <button
                   onClick={onToggleScreenShare}
                   className={`p-3.5 rounded-full border transition cursor-pointer ${

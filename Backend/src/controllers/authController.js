@@ -17,7 +17,7 @@ const REFRESH_COOKIE_NAME = 'refreshToken';
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.COOKIE_SECURE === 'true',
-  sameSite: 'lax',
+  sameSite: process.env.COOKIE_SECURE === 'true' ? 'none' : 'lax',
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 
@@ -167,7 +167,11 @@ export const refreshTokenHandler = async (req, res, next) => {
     if (!session) {
       // Token reuse detection! Revoke all sessions for security
       await Session.updateMany({ userId: decoded.userId }, { isValid: false });
-      res.clearCookie(REFRESH_COOKIE_NAME);
+      res.clearCookie(REFRESH_COOKIE_NAME, {
+        httpOnly: COOKIE_OPTIONS.httpOnly,
+        secure: COOKIE_OPTIONS.secure,
+        sameSite: COOKIE_OPTIONS.sameSite,
+      });
       return res.status(403).json({
         success: false,
         message: 'Suspicious activity detected. All active sessions have been invalidated.',

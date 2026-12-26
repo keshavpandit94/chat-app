@@ -1699,10 +1699,15 @@ export const DashboardPage = () => {
             <button
               onClick={() => {
                 soundEffects.playClick();
-                setShowGroupModal(true);
+                dispatch(setActiveView('chats'));
+                setActiveTab('groups');
               }}
-              title="Create New Group"
-              className="p-3 rounded-2xl text-[#94a3b8] hover:bg-slate-800/60 hover:text-[#22d3ee] transition-all duration-200 cursor-pointer"
+              title="Groups"
+              className={`p-3 rounded-2xl transition-all duration-200 cursor-pointer ${
+                activeView === 'chats' && activeTab === 'groups'
+                  ? 'bg-[#22d3ee]/15 text-[#22d3ee] shadow-sm shadow-[#22d3ee]/20 border border-[#22d3ee]/30'
+                  : 'text-[#94a3b8] hover:bg-slate-800/60 hover:text-gray-100'
+              }`}
             >
               <Users className="w-5 h-5" />
             </button>
@@ -1785,16 +1790,25 @@ export const DashboardPage = () => {
                 </span>
               </div>
             </div>
-            <button
-              onClick={() => {
-                soundEffects.playClick();
-                setShowGroupModal(true);
-              }}
-              className="p-2 bg-slate-800/60 hover:bg-white/10 text-[#22d3ee] rounded-xl transition cursor-pointer hover:scale-105"
-              title="Create Group"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => {
+                  soundEffects.playClick();
+                  setShowGroupModal(true);
+                }}
+                className="p-2 bg-slate-800/60 hover:bg-white/10 text-[#22d3ee] rounded-xl transition cursor-pointer hover:scale-105"
+                title="Create Group"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              <button
+                onClick={handleLogout}
+                className="md:hidden p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-xl transition cursor-pointer"
+                title="Sign Out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <div className="relative group">
@@ -1873,10 +1887,28 @@ export const DashboardPage = () => {
               ))}
             </div>
           ) : filteredConversations.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[#94a3b8]">
-              {activeTab === 'archived'
-                ? 'No archived conversations.'
-                : 'No conversations found. Search above to start chatting!'}
+            <div className="p-8 text-center text-xs text-[#94a3b8] flex flex-col items-center gap-3">
+              {activeTab === 'groups' ? (
+                <>
+                  <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-400/20 flex items-center justify-center text-[#22d3ee]">
+                    <Users className="w-6 h-6" />
+                  </div>
+                  <p>You haven't joined or created any groups yet.</p>
+                  <button
+                    onClick={() => {
+                      soundEffects.playClick();
+                      setShowGroupModal(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-semibold text-xs shadow-lg shadow-cyan-500/20 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" /> Create New Group
+                  </button>
+                </>
+              ) : activeTab === 'archived' ? (
+                'No archived conversations.'
+              ) : (
+                'No conversations found. Search above to start chatting!'
+              )}
             </div>
           ) : (
             filteredConversations.map((conv) => {
@@ -2577,6 +2609,7 @@ export const DashboardPage = () => {
           user={user}
           onUpdateUser={(updated) => dispatch(updateUser(updated))}
           onAccountDeleted={() => dispatch(logoutAction())}
+          onLogout={handleLogout}
         />
 
         <ReportModal
@@ -2677,7 +2710,9 @@ export const DashboardPage = () => {
               setActiveTab('all');
             }}
             className={`flex flex-col items-center gap-0.5 p-1.5 rounded-xl transition ${
-              activeView === 'chats' && activeTab !== 'archived' ? 'text-[#22d3ee]' : 'text-[#94a3b8]'
+              activeView === 'chats' && activeTab !== 'archived' && activeTab !== 'groups'
+                ? 'text-[#22d3ee]'
+                : 'text-[#94a3b8]'
             }`}
           >
             <MessageSquare className="w-5 h-5" />
@@ -2714,12 +2749,16 @@ export const DashboardPage = () => {
           <button
             onClick={() => {
               soundEffects.playClick();
-              setShowGroupModal(true);
+              dispatch(setActiveView('chats'));
+              setActiveTab('groups');
+              dispatch(setActiveConversationId(null));
             }}
-            className="flex flex-col items-center gap-0.5 p-1.5 rounded-xl text-[#94a3b8] hover:text-[#22d3ee] transition"
+            className={`flex flex-col items-center gap-0.5 p-1.5 rounded-xl transition ${
+              activeView === 'chats' && activeTab === 'groups' ? 'text-[#22d3ee]' : 'text-[#94a3b8]'
+            }`}
           >
             <Users className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Group</span>
+            <span className="text-[10px] font-semibold">Groups</span>
           </button>
 
           <button

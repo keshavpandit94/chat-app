@@ -1,12 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Settings, X, Camera, Zap, Gem, KeyRound, MonitorSmartphone, Trash2, AlertTriangle, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Settings, X, Camera, Zap, Gem, KeyRound, MonitorSmartphone, Trash2, AlertTriangle, ShieldCheck, ShieldAlert, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api.js';
 import { soundEffects } from '../../utils/soundEffects.js';
 import { triggerConfetti } from '../../utils/confetti.js';
 
-export const SettingsModal = ({ isOpen, onClose, user, onUpdateUser, onAccountDeleted }) => {
+export const SettingsModal = ({ isOpen, onClose, user, onUpdateUser, onAccountDeleted, onLogout }) => {
   const [settingsTab, setSettingsTab] = useState('profile');
   const [editDisplayName, setEditDisplayName] = useState(user?.displayName || '');
   const [editBio, setEditBio] = useState(user?.bio || '');
@@ -469,6 +469,18 @@ export const SettingsModal = ({ isOpen, onClose, user, onUpdateUser, onAccountDe
                   </span>
                   <span>→</span>
                 </Link>
+              )}
+
+              {onLogout && (
+                <button
+                  onClick={() => {
+                    onClose();
+                    onLogout();
+                  }}
+                  className="w-full flex items-center justify-center gap-2 p-3.5 bg-slate-800/80 hover:bg-red-500/20 border border-white/10 hover:border-red-400/30 rounded-2xl text-red-300 text-xs font-semibold transition cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" /> Sign Out of This Device
+                </button>
               )}
 
               {/* Danger Zone: Delete Account Permanently */}

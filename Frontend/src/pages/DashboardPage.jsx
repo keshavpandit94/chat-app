@@ -134,6 +134,7 @@ export const DashboardPage = () => {
   const [callState, setCallState] = useState(null);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
+  const [iceState, setIceState] = useState('new');
   const peerConnectionRef = useRef(null);
   const localStreamRef = useRef(null);
   const callStateRef = useRef(null);
@@ -180,6 +181,7 @@ export const DashboardPage = () => {
     setLocalStream(null);
     setRemoteStream(null);
     setCallState(null);
+    setIceState('new');
   };
 
   const createPeerConnection = (targetUserId) => {
@@ -219,6 +221,7 @@ export const DashboardPage = () => {
     };
 
     pc.oniceconnectionstatechange = () => {
+      setIceState(pc.iceConnectionState);
       if (pc.iceConnectionState === 'failed') {
         toast.error('Call connection lost. Check your network or TURN settings.');
       }
@@ -1064,11 +1067,14 @@ export const DashboardPage = () => {
 
   const handleLogout = async () => {
     soundEffects.playClick();
+    const storedRt = sessionStorage.getItem('__RT__');
     try {
-      await api.post('/auth/logout');
+      await api.post('/auth/logout', storedRt ? { refreshToken: storedRt } : {});
+      sessionStorage.removeItem('__RT__');
       dispatch(logoutAction());
       toast.success('Logged out');
     } catch {
+      sessionStorage.removeItem('__RT__');
       dispatch(logoutAction());
     }
   };
@@ -2359,6 +2365,7 @@ export const DashboardPage = () => {
           callState={callState}
           localStream={localStream}
           remoteStream={remoteStream}
+          iceState={iceState}
           isScreenSharing={isScreenSharing}
           facingMode={facingMode}
           onToggleScreenShare={toggleScreenShare}

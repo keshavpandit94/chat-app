@@ -38,6 +38,9 @@ export const LoginPage = () => {
         toast(res.data.message || 'Enter your 6-digit authenticator code');
         return;
       }
+      if (res.data.refreshToken) {
+        sessionStorage.setItem('__RT__', res.data.refreshToken);
+      }
       dispatch(setAuth({ user: res.data.user, accessToken: res.data.accessToken }));
       soundEffects.playSend();
       toast.success('Welcome back!');

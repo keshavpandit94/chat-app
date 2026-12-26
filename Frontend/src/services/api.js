@@ -60,14 +60,18 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
+        const storedRt = sessionStorage.getItem('__RT__');
         const { data } = await axios.post(
           `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}/auth/refresh`,
-          {},
+          storedRt ? { refreshToken: storedRt } : {},
           { withCredentials: true }
         );
 
         const newAccessToken = data.accessToken;
         window.__ACCESS_TOKEN__ = newAccessToken;
+        if (data.refreshToken) {
+          sessionStorage.setItem('__RT__', data.refreshToken);
+        }
         processQueue(null, newAccessToken);
 
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
@@ -75,6 +79,7 @@ api.interceptors.response.use(
       } catch (refreshErr) {
         processQueue(refreshErr, null);
         window.__ACCESS_TOKEN__ = null;
+        sessionStorage.removeItem('__RT__');
         window.dispatchEvent(new CustomEvent('auth:logout'));
         return Promise.reject(refreshErr);
       } finally {

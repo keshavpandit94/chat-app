@@ -68,6 +68,7 @@ export const register = async (req, res, next) => {
       user: user.toSafeObject(),
       recoveryKey: rawRecoveryKey,
       accessToken,
+      refreshToken,
     });
   } catch (error) {
     next(error);
@@ -136,6 +137,7 @@ export const login = async (req, res, next) => {
       message: 'Logged in successfully',
       user: user.toSafeObject(),
       accessToken,
+      refreshToken,
     });
   } catch (error) {
     next(error);
@@ -200,6 +202,7 @@ export const refreshTokenHandler = async (req, res, next) => {
     res.status(200).json({
       success: true,
       accessToken: newAccessToken,
+      refreshToken: newRefreshToken,
     });
   } catch (error) {
     next(error);
@@ -208,12 +211,16 @@ export const refreshTokenHandler = async (req, res, next) => {
 
 export const logout = async (req, res, next) => {
   try {
-    const incomingRefreshToken = req.cookies[REFRESH_COOKIE_NAME];
+    const incomingRefreshToken = req.cookies[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
     if (incomingRefreshToken) {
       const tokenHash = hashToken(incomingRefreshToken);
       await Session.deleteOne({ refreshTokenHash: tokenHash });
     }
-    res.clearCookie(REFRESH_COOKIE_NAME);
+    res.clearCookie(REFRESH_COOKIE_NAME, {
+      httpOnly: COOKIE_OPTIONS.httpOnly,
+      secure: COOKIE_OPTIONS.secure,
+      sameSite: COOKIE_OPTIONS.sameSite,
+    });
     res.status(200).json({ success: true, message: 'Logged out successfully' });
   } catch (error) {
     next(error);

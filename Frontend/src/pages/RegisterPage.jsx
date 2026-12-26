@@ -60,6 +60,9 @@ export const RegisterPage = () => {
   const handleProceedToDashboard = () => {
     soundEffects.playClick();
     if (registeredData) {
+      if (registeredData.refreshToken) {
+        sessionStorage.setItem('__RT__', registeredData.refreshToken);
+      }
       dispatch(setAuth({ user: registeredData.user, accessToken: registeredData.accessToken }));
       navigate('/');
     }

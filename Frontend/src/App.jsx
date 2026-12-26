@@ -11,6 +11,8 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage.jsx';
 import api from './services/api.js';
 import { setAuth, setLoading, logoutAction } from './store/slices/authSlice.js';
 
+let initialRefreshPromise = null;
+
 export const App = () => {
   const dispatch = useDispatch();
   const { isAuthenticated, isLoading } = useSelector((state) => state.auth);
@@ -18,19 +20,30 @@ export const App = () => {
   useEffect(() => {
     let isMounted = true;
 
-    // Check initial refresh token cookie to restore session if previously logged in
+    // Check initial refresh token (HttpOnly cookie or sessionStorage cross-origin fallback)
     const restoreSession = async () => {
       try {
-        const { data } = await api.post('/auth/refresh');
+        if (!initialRefreshPromise) {
+          const storedRt = sessionStorage.getItem('__RT__');
+          initialRefreshPromise = api
+            .post('/auth/refresh', storedRt ? { refreshToken: storedRt } : {})
+            .finally(() => {
+              initialRefreshPromise = null;
+            });
+        }
+        const { data } = await initialRefreshPromise;
         if (data.accessToken && isMounted) {
           window.__ACCESS_TOKEN__ = data.accessToken;
+          if (data.refreshToken) {
+            sessionStorage.setItem('__RT__', data.refreshToken);
+          }
           const meRes = await api.get('/auth/me');
           if (isMounted) {
             dispatch(setAuth({ user: meRes.data.user, accessToken: data.accessToken }));
           }
         }
       } catch (err) {
-        // 401 is expected when the user is not logged in or has no valid refresh cookie
+        sessionStorage.removeItem('__RT__');
         if (isMounted) {
           dispatch(setLoading(false));
         }
@@ -40,6 +53,7 @@ export const App = () => {
     restoreSession();
 
     const handleLogoutEvent = () => {
+      sessionStorage.removeItem('__RT__');
       dispatch(logoutAction());
     };
     window.addEventListener('auth:logout', handleLogoutEvent);

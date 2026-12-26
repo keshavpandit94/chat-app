@@ -169,7 +169,7 @@ export const MessageBubble = ({
 
       {/* Message Bubble Container */}
       <div
-        className={`msg-bubble max-w-[85%] sm:max-w-[75%] md:max-w-[65%] rounded-2xl px-4 py-2.5 text-sm relative transition-all duration-200 backdrop-blur-md ${
+        className={`msg-bubble max-w-[85%] sm:max-w-[75%] md:max-w-[65%] min-w-0 break-words rounded-2xl px-3.5 sm:px-4 py-2.5 text-sm relative transition-all duration-200 backdrop-blur-md ${
           isOwn
             ? 'bg-gradient-to-br from-indigo-500/80 via-indigo-600/75 to-violet-600/80 text-white rounded-tr-xs border border-indigo-300/25 shadow-lg shadow-indigo-500/15'
             : 'bg-slate-800/55 text-slate-100 rounded-tl-xs border border-white/10 shadow-lg shadow-black/25'

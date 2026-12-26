@@ -62,7 +62,7 @@ export const CallsView = ({ currentUserId, onlineUsers, onCallAgain, onOpenChat 
   });
 
   return (
-    <div className="flex-1 flex flex-col h-full aurora-bg overflow-hidden pb-16 md:pb-0">
+    <div className="flex-1 flex flex-col h-full min-h-0 aurora-bg overflow-hidden pb-16 md:pb-0">
       {/* Header */}
       <div className="h-16 px-4 sm:px-6 glass-header flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">

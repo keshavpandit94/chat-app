@@ -1291,7 +1291,7 @@ export const DashboardPage = () => {
   });
 
   return (
-    <div className="flex flex-col md:flex-row h-[100dvh] w-screen aurora-bg text-gray-100 overflow-hidden select-none font-sans">
+    <div className="flex flex-col md:flex-row h-[100dvh] w-full max-w-full aurora-bg text-gray-100 overflow-hidden select-none font-sans">
       {/* 1. Ultra-Modern Left Navigation Dock (Desktop & Tablet) */}
       <div className="hidden md:flex w-16 lg:w-18 glass-panel border-r border-white/5 flex-col items-center py-5 justify-between shrink-0 z-20 shadow-xl">
         <div className="flex flex-col items-center gap-6">
@@ -1428,7 +1428,7 @@ export const DashboardPage = () => {
         <div
           className={`${
             activeConversationId ? 'hidden md:flex' : 'flex'
-          } w-full md:w-80 lg:w-96 flex-1 md:flex-none glass-panel border-r border-white/5 flex-col shrink-0 z-10 pb-16 md:pb-0 overflow-hidden`}
+          } w-full md:w-80 lg:w-96 flex-1 min-h-0 md:flex-none glass-panel border-r border-white/5 flex-col shrink-0 z-10 pb-16 md:pb-0 overflow-hidden`}
         >
         <div className="p-4 border-b border-white/5 flex flex-col gap-3">
           <div className="flex items-center justify-between">
@@ -1639,7 +1639,7 @@ export const DashboardPage = () => {
           />
         </Suspense>
       ) : activeConv ? (
-        <div className="flex-1 flex flex-col aurora-bg relative min-w-0">
+        <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden aurora-bg relative min-w-0">
           {/* Offline Reconnecting Pill */}
           {!isSocketConnected && (
             <div className="bg-amber-500/20 border-b border-amber-500/30 px-4 py-1.5 text-xs text-amber-300 flex items-center justify-center gap-2 z-20">
@@ -1649,11 +1649,12 @@ export const DashboardPage = () => {
           )}
 
           {/* Top Glass Header */}
-          <div className="h-16 px-4 md:px-6 glass-header flex items-center justify-between shrink-0 z-10 shadow-sm">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="h-16 px-2.5 sm:px-4 md:px-6 glass-header flex items-center justify-between gap-2 shrink-0 z-10 shadow-sm">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <button
                 onClick={() => dispatch(setActiveConversationId(null))}
-                className="md:hidden p-1.5 text-[#94a3b8] hover:text-white cursor-pointer"
+                className="md:hidden p-1.5 text-[#94a3b8] hover:text-white cursor-pointer shrink-0"
+                title="Back to chats"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
@@ -1718,13 +1719,13 @@ export const DashboardPage = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-1 sm:gap-1.5 text-[#94a3b8]">
+            <div className="flex items-center gap-0.5 sm:gap-1.5 text-[#94a3b8] shrink-0">
               <button
                 onClick={() => {
                   soundEffects.playClick();
                   setShowChatSearch(!showChatSearch);
                 }}
-                className={`p-2 rounded-xl transition cursor-pointer ${
+                className={`p-1.5 sm:p-2 rounded-xl transition cursor-pointer ${
                   showChatSearch ? 'bg-[#22d3ee]/20 text-[#22d3ee]' : 'hover:bg-slate-800/60 hover:text-white'
                 }`}
                 title="Search Messages in Chat"
@@ -1733,14 +1734,14 @@ export const DashboardPage = () => {
               </button>
               <button
                 onClick={() => startCall('audio')}
-                className="p-2 hover:bg-slate-800/60 rounded-xl transition hover:text-white cursor-pointer"
+                className="p-1.5 sm:p-2 hover:bg-slate-800/60 rounded-xl transition hover:text-white cursor-pointer"
                 title="Voice Call"
               >
                 <Phone className="w-4 h-4" />
               </button>
               <button
                 onClick={() => startCall('video')}
-                className="p-2 hover:bg-slate-800/60 rounded-xl transition hover:text-white cursor-pointer"
+                className="p-1.5 sm:p-2 hover:bg-slate-800/60 rounded-xl transition hover:text-white cursor-pointer"
                 title="Video Call"
               >
                 <VideoIcon className="w-4 h-4" />
@@ -1750,7 +1751,7 @@ export const DashboardPage = () => {
                   soundEffects.playClick();
                   setShowDetailsDrawer(!showDetailsDrawer);
                 }}
-                className={`p-2 rounded-xl transition cursor-pointer ${
+                className={`p-1.5 sm:p-2 rounded-xl transition cursor-pointer ${
                   showDetailsDrawer ? 'bg-[#22d3ee]/20 text-[#22d3ee]' : 'hover:bg-slate-800/60 hover:text-white'
                 }`}
                 title="View Profile, Media & Members"
@@ -1765,7 +1766,7 @@ export const DashboardPage = () => {
                     soundEffects.playClick();
                     setShowChatMenu(!showChatMenu);
                   }}
-                  className="p-2 hover:bg-slate-800/60 rounded-xl transition hover:text-white cursor-pointer"
+                  className="p-1.5 sm:p-2 hover:bg-slate-800/60 rounded-xl transition hover:text-white cursor-pointer"
                   title="Chat Options"
                 >
                   <MoreVertical className="w-4 h-4" />
